@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi primera página en GitHub</title>
+
+<!-- 1. ESTILO: colores, tamaños y espacios -->
+<style>
+  body { margin: 0; background: #f6f7f4; color: #1d2a26; font: 17px/1.55 system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; }
+  p { margin: 0 0 20px; max-width: 62ch; }
+  label { display: block; font-weight: 600; }
+  input { width: 100%; max-width: 420px; margin: 10px 0 20px; accent-color: #b4531a; }
+  svg { display: block; width: 100%; height: 320px; background: #fff; border: 1px solid #d9ded8; border-radius: 8px; }
+  svg text { font-size: 13px; fill: #56635e; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 12px 0 20px; font-size: 15px; }
+  .leyenda i { display: inline-block; width: 22px; height: 3px; margin-right: 8px; vertical-align: middle; }
+</style>
+</head>
+
+<!-- 2. CONTENIDO: lo que se lee en la página -->
+<body>
+<main>
+  <h1>Mi primera página en GitHub</h1>
+  <p>Mueve el control y mira cómo cambia la media móvil. Los precios son simulados: no corresponden a ningún activo real.</p>
+
+  <label for="dias">Media móvil de <span id="valor">50</span> días</label>
+  <input id="dias" type="range" min="5" max="200" value="50">
+
+  <svg id="grafico" role="img" aria-label="Precio simulado y su media móvil"></svg>
+  <div class="leyenda">
+    <span><i style="background:#2f6f5e"></i>Precio simulado</span>
+    <span><i style="background:#b4531a"></i>Media móvil</span>
+  </div>
+  <p id="resumen"></p>
+</main>
+
+<!-- 3. LÓGICA: los cálculos y el gráfico -->
+<script>
+  // Genera 500 precios ficticios, siempre los mismos
+  let semilla = 7;
+  function azar() { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647; }
+  const precios = [100];
+  for (let i = 1; i < 500; i++) {
+    precios.push(precios[i - 1] * (1 + 0.0006 + (azar() + azar() + azar() - 1.5) * 0.02));
+  }
+
+  // Promedio de los últimos n precios (null si aún no hay suficientes)
+  function mediaMovil(n) {
+    return precios.map((_, i) =>
+      i < n - 1 ? null : precios.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+  }
+
+  const control = document.getElementById("dias");
+  const svg = document.getElementById("grafico");
+
+  function dibujar() {
+    const n = Number(control.value);
+    const media = mediaMovil(n);
+    const ancho = svg.clientWidth, alto = 320;
+    const min = Math.min(...precios), max = Math.max(...precios);
+    const x = i => 48 + i / (precios.length - 1) * (ancho - 64);
+    const y = p => alto - 36 - (p - min) / (max - min) * (alto - 56);
+    const linea = (datos, color) => {
+      const puntos = datos.map((p, i) => p === null ? "" : x(i).toFixed(1) + "," + y(p).toFixed(1)).join(" ");
+      return `<polyline points="${puntos}" fill="none" stroke="${color}" stroke-width="2"/>`;
+    };
+    const guias = [min, (min + max) / 2, max].map(p =>
+      `<line x1="48" x2="${ancho - 16}" y1="${y(p)}" y2="${y(p)}" stroke="#e6eae5"/>
+       <text x="40" y="${y(p) + 4}" text-anchor="end">${p.toFixed(0)}</text>`).join("");
+
+    svg.innerHTML = guias + linea(precios, "#2f6f5e") + linea(media, "#b4531a") +
+      `<text x="48" y="${alto - 10}">Día 1</text>
+       <text x="${ancho - 16}" y="${alto - 10}" text-anchor="end">Día 500</text>`;
+
+    const validos = precios.filter((_, i) => media[i] !== null).length;
+    const encima = precios.filter((p, i) => media[i] !== null && p > media[i]).length;
+    document.getElementById("valor").textContent = n;
+    document.getElementById("resumen").textContent =
+      `El precio estuvo sobre su media de ${n} días el ${Math.round(encima / validos * 100)}% del tiempo.`;
+  }
+
+  control.addEventListener("input", dibujar);
+  window.addEventListener("resize", dibujar);
+  dibujar();
+</script>
+</body>
+</html>
